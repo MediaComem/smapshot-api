@@ -14,6 +14,14 @@ router.get("/photographers",
   controller.getList
 );
 
+// Find the photographers matching full names (CSV import).
+router.post("/photographers/match",
+  authenticate({ required: true }),
+  authorize("owner_admin", "super_admin"),
+  validateRequestBodyWithJsonSchema('PostPhotographersMatchRequest'),
+  controller.matchPhotographers
+);
+
 // Post photographers.
 router.post("/photographers",
   authenticate({ required: true }),

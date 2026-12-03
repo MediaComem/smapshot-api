@@ -1,0 +1,25 @@
+{
+  "$id": "PhotographersMatchList",
+  "$schema": "http://json-schema.org/draft-07/schema",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "properties": {
+      "query": {
+        "type": "string"
+      },
+      "exact": {
+        "$ref": "PhotographerList#"
+      },
+      "suggestions": {
+        "$ref": "PhotographerList#"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "query",
+      "exact",
+      "suggestions"
+    ]
+  }
+}

@@ -1,3 +1,42 @@
+/photographers/match:
+  post:
+    summary: Find the photographers matching full names.
+    operationId: matchPhotographers
+    description: |-
+      Used by the CSV import: each name (e.g. `Amel Bent`) is compared with the photographers
+      without being split into first and last name.
+
+      - `exact`: same words, ignoring case, order and commas, as the first and last name,
+        the company, or both (`Amel Bent`, `Bent Amel` and `Bent, Amel` all match Amel Bent).
+      - `suggestions` (at most 10): every word of the name is contained in the first name,
+        last name or company.
+
+      Accents are significant: `Helene` does not match `Hélène`.
+
+      ## Authorization
+
+      **Required role:** `owner_admin` or `superadmin`.
+
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/PostPhotographersMatchRequest"
+    responses:
+      "200":
+        description: Successful request, one result per name, in the same order.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PhotographersMatchList"
+      "401":
+        $ref: "#/components/responses/UnauthorizedError"
+      "403":
+        $ref: "#/components/responses/ForbiddenError"
+      "422":
+        $ref: "#/components/responses/RequestBodyValidationErrors"
+
 /photographers:
   post:
       summary: Submit a photographer.
