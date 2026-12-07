@@ -50,6 +50,14 @@
             "success": "Sua imagem foi enviada com sucesso.",
             "originalIdAlreadyExist": "Já existe na base de dados uma imagem com este original_id.",
             "photographerDoesNotExist": "O fotógrafo com a id especificada não existe."
+        },
+        "import": {
+            "invalidData": "O campo «data» deve conter os metadados da imagem em JSON.",
+            "invalidMultipart": "Pedido inválido: envie os metadados no campo «data» e o ficheiro no campo «image».",
+            "fileRequired": "O ficheiro da imagem é obrigatório (campo «image»).",
+            "notJpeg": "O ficheiro da imagem deve ser um JPEG.",
+            "fileTooLarge": "O ficheiro da imagem é demasiado grande (no máximo {{max}} MB).",
+            "unreadable": "O ficheiro da imagem é ilegível (JPEG danificado)."
         }
     },
     "problems": {

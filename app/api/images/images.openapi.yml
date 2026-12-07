@@ -47,6 +47,63 @@
         "422":
           $ref: "#/components/responses/RequestBodyValidationErrors"
 
+/images/import:
+  post:
+    summary: Import an image with its file.
+    operationId: importImage
+    description: |-
+      Creates an image, its a priori locations and its photographer, and stores
+      the image file, in one request. If the files cannot be stored or
+      generated, nothing is created. Once everything is ready, the image is
+      published (`is_published` is true).
+
+      The files are named after the id of the image, in
+      `collections/{collection_id}/images/` in the data directory:
+
+      * `1500/{id}.jpg`: the uploaded file, as is (the backoffice reduces it to
+        1500 px on its longest side);
+      * `thumbnails/{id}.jpg` and `500/{id}.jpg`: 200 and 500 px on the longest side;
+      * `1024/{id}.jpg`: 1024 x 1024 (texture of the 3D model);
+      * `tiles/{id}.dzi` and `tiles/{id}_files/`: Deep Zoom tiles (126 px, overlap of 2 px).
+
+      Used by the backoffice CSV import. The owner of the image is the owner of
+      the collection.
+
+      ## Authorization
+
+      **Required role:** `owner_admin` or `super_admin`.
+    requestBody:
+      required: true
+      content:
+        multipart/form-data:
+          schema:
+            type: object
+            properties:
+              data:
+                type: string
+                description: Image metadata as JSON, following the ImageImportRequest schema.
+              image:
+                type: string
+                format: binary
+                description: JPEG file of at most 20 MB. Required unless `iiif_data` is given (then it is ignored).
+            required:
+              - data
+    responses:
+      "201":
+        description: Image created.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImageImportResponse"
+      "401":
+        $ref: "#/components/responses/UnauthorizedError"
+      "403":
+        $ref: "#/components/responses/ForbiddenError"
+      "404":
+        $ref: "#/components/responses/NotFoundError"
+      "422":
+        $ref: "#/components/responses/RequestBodyValidationErrors"
+
 /images/poi_stats:
   get:
     summary: Get count per decade about geolocalised images at latitude/longitude.

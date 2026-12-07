@@ -42,6 +42,12 @@ exports.database = {
   postgresPassword: parseEnv('POSTGRES_PASSWORD', { required: false })
 };
 
+/**
+ * Directory containing the collections' files (images, gltf...), served under
+ * /data. Imported images are written in it.
+ */
+exports.dataDir = parseEnv('DATA_DIR', { default: '/data' });
+
 exports.env = env;
 
 exports.facebookAuth = {

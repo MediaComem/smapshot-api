@@ -1,0 +1,60 @@
+{
+  "$id": "ImageImportResponse",
+  "$schema": "http://json-schema.org/draft-07/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "$ref": "ApiId#"
+    },
+    "original_id": {
+      "type": "string"
+    },
+    "link_id": {
+      "type": "string"
+    },
+    "collection_id": {
+      "type": "integer"
+    },
+    "owner_id": {
+      "type": "integer"
+    },
+    "state": {
+      "$ref": "ImageState#"
+    },
+    "is_published": {
+      "type": "boolean"
+    },
+    "photographer_id": {
+      "type": "integer"
+    },
+    "apriori_locations": {
+      "type": "integer",
+      "description": "Number of a priori locations created."
+    },
+    "file": {
+      "type": [ "string", "null" ],
+      "description": "Path of the stored 1500 px image, relative to the data directory (null for a IIIF image)."
+    },
+    "generated": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Paths of the sizes generated from it (thumbnail, 500, 1024, Deep Zoom descriptor and tiles folder), relative to the data directory. Empty for a IIIF image."
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "original_id",
+    "link_id",
+    "collection_id",
+    "owner_id",
+    "state",
+    "is_published",
+    "photographer_id",
+    "apriori_locations",
+    "file",
+    "generated"
+  ]
+}

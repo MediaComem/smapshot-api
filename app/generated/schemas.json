@@ -2951,6 +2951,286 @@
     "additionalProperties": false
   },
   {
+    "$id": "ImageImportRequest",
+    "$schema": "http://json-schema.org/draft-07/schema",
+    "description": "Image metadata, sent as JSON in the `data` field of the multipart request.",
+    "type": "object",
+    "properties": {
+      "original_id": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 50
+      },
+      "link_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Identifier linking the metadata to the image file."
+      },
+      "name": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "title": {
+        "type": "string",
+        "minLength": 1
+      },
+      "caption": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "license": {
+        "type": "string",
+        "minLength": 1
+      },
+      "collection_id": {
+        "type": "integer"
+      },
+      "view_type": {
+        "type": "string",
+        "enum": [
+          "terrestrial",
+          "lowOblique",
+          "highOblique",
+          "nadir"
+        ]
+      },
+      "observation_enabled": {
+        "type": "boolean",
+        "default": true
+      },
+      "correction_enabled": {
+        "type": "boolean",
+        "default": true
+      },
+      "date_orig": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "date_shot": {
+        "oneOf": [
+          {
+            "type": "string",
+            "format": "date"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "date_shot_min": {
+        "oneOf": [
+          {
+            "type": "string",
+            "format": "date"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "date_shot_max": {
+        "oneOf": [
+          {
+            "type": "string",
+            "format": "date"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "download_link": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "link": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "shop_link": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "photographer_id": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "description": "Photographer of the image; anonymous (3) if null or missing."
+      },
+      "iiif_data": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "image_service3_url": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "image_service3_url"
+            ]
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "IIIF image. Without it, the image file is required."
+      },
+      "width": {
+        "type": "integer",
+        "exclusiveMinimum": 0,
+        "example": 1500
+      },
+      "height": {
+        "type": "integer",
+        "exclusiveMinimum": 0,
+        "example": 1000
+      },
+      "apriori_altitude": {
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "apriori_location": {
+        "type": "object",
+        "properties": {
+          "points": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 10,
+            "description": "One point, or several possible locations (e.g. from geocoding).",
+            "items": {
+              "type": "object",
+              "properties": {
+                "longitude": {
+                  "type": "number",
+                  "minimum": -180,
+                  "maximum": 180
+                },
+                "latitude": {
+                  "type": "number",
+                  "minimum": -90,
+                  "maximum": 90
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "longitude",
+                "latitude"
+              ]
+            }
+          },
+          "azimuth": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Only used with a single point."
+          },
+          "exact": {
+            "type": "boolean",
+            "default": false,
+            "description": "Only used with a single point."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "points"
+        ]
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "original_id",
+      "link_id",
+      "title",
+      "license",
+      "collection_id",
+      "view_type",
+      "width",
+      "height",
+      "apriori_location"
+    ]
+  },
+  {
+    "$id": "ImageImportResponse",
+    "$schema": "http://json-schema.org/draft-07/schema",
+    "type": "object",
+    "properties": {
+      "id": {
+        "$ref": "ApiId#"
+      },
+      "original_id": {
+        "type": "string"
+      },
+      "link_id": {
+        "type": "string"
+      },
+      "collection_id": {
+        "type": "integer"
+      },
+      "owner_id": {
+        "type": "integer"
+      },
+      "state": {
+        "$ref": "ImageState#"
+      },
+      "is_published": {
+        "type": "boolean"
+      },
+      "photographer_id": {
+        "type": "integer"
+      },
+      "apriori_locations": {
+        "type": "integer",
+        "description": "Number of a priori locations created."
+      },
+      "file": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Path of the stored 1500 px image, relative to the data directory (null for a IIIF image)."
+      },
+      "generated": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "Paths of the sizes generated from it (thumbnail, 500, 1024, Deep Zoom descriptor and tiles folder), relative to the data directory. Empty for a IIIF image."
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "id",
+      "original_id",
+      "link_id",
+      "collection_id",
+      "owner_id",
+      "state",
+      "is_published",
+      "photographer_id",
+      "apriori_locations",
+      "file",
+      "generated"
+    ]
+  },
+  {
     "$id": "ImageLock",
     "$schema": "http://json-schema.org/draft-07/schema",
     "type": "object",

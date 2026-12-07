@@ -146,6 +146,15 @@ describe('POST /photographers/match', () => {
       await expectNoSideEffects(app, initialState);
     });
 
+    it('matches a first name with an initial and a hyphenated last name', async () => {
+      const kern = await createPhotographer({ first_name: 'Richard J.', last_name: 'Kern-Luftbild', company: null });
+
+      const res = await match([ 'Richard J. Kern-Luftbild', 'Kern-Luftbild Richard J.' ]);
+
+      expect(res).to.have.status(200).and.to.matchResponseDocumentation();
+      expect(res.body.map(result => result.exact.map(p => p.id))).to.eql([ [ kern.id ], [ kern.id ] ]);
+    });
+
     it('matches a company alone or with the first and last name', async () => {
       const res = await match(['Photo Elysée', 'Jean Martin, Studio Lumière', 'Studio Lumière']);
 

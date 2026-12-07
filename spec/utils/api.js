@@ -172,6 +172,16 @@ exports.testHttpRequest = (app, req) => {
     chain = chain.send(req.body);
   }
 
+  // multipart/form-data: { fields: { name: value }, files: { name: { content, filename, contentType } } }
+  if (req.multipart) {
+    Object.entries(req.multipart.fields || {}).forEach(([name, value]) => {
+      chain = chain.field(name, value);
+    });
+    Object.entries(req.multipart.files || {}).forEach(([name, { content, filename, contentType }]) => {
+      chain = chain.attach(name, content, { filename, contentType });
+    });
+  }
+
   return chain;
 };
 
@@ -229,7 +239,8 @@ function getRequestIdentifier(req) {
   // body.
   const normalizedHeaders = req.headers ? normalizeHttpHeaders(req.headers) : undefined;
   const contentType = normalizedHeaders ? normalizedHeaders['content-type'] : undefined;
-  const mediaType = contentType ? contentType.replace(/;.*$/, '') : (req.body ? 'application/json' : undefined);
+  const defaultMediaType = req.multipart ? 'multipart/form-data' : (req.body ? 'application/json' : undefined);
+  const mediaType = contentType ? contentType.replace(/;.*$/, '') : defaultMediaType;
 
   // The ID is in the format "GET /path" or "POST /path media/type". If the URL
   // path has parameters, the ID contains the documented path, not the actual,
@@ -255,4 +266,7 @@ function registerTested(registered, test) {
  * See https://visionmedia.github.io/superagent/#setting-header-fields.
  * @property {*} [body] - The optional body of the request. See
  * https://visionmedia.github.io/superagent/#serializing-request-body.
+ * @property {Object} [multipart] - Optional multipart/form-data body (instead
+ * of `body`): `{ fields: { name: value }, files: { name: { content, filename,
+ * contentType } } }`. See https://visionmedia.github.io/superagent/#multipart-requests.
  */

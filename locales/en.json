@@ -51,6 +51,14 @@
             "success": "Your image has been successfully submitted.",
             "originalIdAlreadyExist": "An image with this original_id already exists in the database.",
             "photographerDoesNotExist": "The photographer with specified id does not exist."
+        },
+        "import": {
+            "invalidData": "The \"data\" field must contain the image metadata as JSON.",
+            "invalidMultipart": "Invalid request: send the metadata in the \"data\" field and the file in the \"image\" field.",
+            "fileRequired": "The image file is required (field \"image\").",
+            "notJpeg": "The image file must be a JPEG.",
+            "fileTooLarge": "The image file is too large (at most {{max}} MB).",
+            "unreadable": "The image file cannot be read (corrupted JPEG)."
         }
     },
     "problems": {

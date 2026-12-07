@@ -51,6 +51,14 @@
       "success": "画像が正常に送信されました",
       "originalIdAlreadyExist": "この original_id を持つ画像は既にデータベース上に存在します",
       "photographerDoesNotExist": "指定されたIDの撮影者は存在しません"
+    },
+    "import": {
+      "invalidData": "「data」フィールドには画像のメタデータを JSON で指定してください",
+      "invalidMultipart": "無効なリクエストです。メタデータは「data」フィールド、ファイルは「image」フィールドで送信してください",
+      "fileRequired": "画像ファイルは必須です（「image」フィールド）",
+      "notJpeg": "画像ファイルは JPEG である必要があります",
+      "fileTooLarge": "画像ファイルが大きすぎます（最大 {{max}} MB）",
+      "unreadable": "画像ファイルを読み取れません（破損した JPEG）"
     }
   },
   "problems": {

@@ -8924,6 +8924,357 @@
         }
       }
     },
+    "/images/import": {
+      "post": {
+        "summary": "Import an image with its file.",
+        "operationId": "importImage",
+        "description": "Creates an image, its a priori locations and its photographer, and stores\nthe image file, in one request. If the files cannot be stored or\ngenerated, nothing is created. Once everything is ready, the image is\npublished (`is_published` is true).\n\nThe files are named after the id of the image, in\n`collections/{collection_id}/images/` in the data directory:\n\n* `1500/{id}.jpg`: the uploaded file, as is (the backoffice reduces it to\n  1500 px on its longest side);\n* `thumbnails/{id}.jpg` and `500/{id}.jpg`: 200 and 500 px on the longest side;\n* `1024/{id}.jpg`: 1024 x 1024 (texture of the 3D model);\n* `tiles/{id}.dzi` and `tiles/{id}_files/`: Deep Zoom tiles (126 px, overlap of 2 px).\n\nUsed by the backoffice CSV import. The owner of the image is the owner of\nthe collection.\n\n## Authorization\n\n**Required role:** `owner_admin` or `super_admin`.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "data": {
+                    "type": "string",
+                    "description": "Image metadata as JSON, following the ImageImportRequest schema."
+                  },
+                  "image": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "JPEG file of at most 20 MB. Required unless `iiif_data` is given (then it is ignored)."
+                  }
+                },
+                "required": [
+                  "data"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Image created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "original_id": {
+                      "type": "string"
+                    },
+                    "link_id": {
+                      "type": "string"
+                    },
+                    "collection_id": {
+                      "type": "integer"
+                    },
+                    "owner_id": {
+                      "type": "integer"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "initial",
+                        "waiting_alignment",
+                        "waiting_validation",
+                        "validated",
+                        "impossible"
+                      ]
+                    },
+                    "is_published": {
+                      "type": "boolean"
+                    },
+                    "photographer_id": {
+                      "type": "integer"
+                    },
+                    "apriori_locations": {
+                      "type": "integer",
+                      "description": "Number of a priori locations created."
+                    },
+                    "file": {
+                      "type": "string",
+                      "description": "Path of the stored 1500 px image, relative to the data directory (null for a IIIF image).",
+                      "nullable": true
+                    },
+                    "generated": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Paths of the sizes generated from it (thumbnail, 500, 1024, Deep Zoom descriptor and tiles folder), relative to the data directory. Empty for a IIIF image."
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "id",
+                    "original_id",
+                    "link_id",
+                    "collection_id",
+                    "owner_id",
+                    "state",
+                    "is_published",
+                    "photographer_id",
+                    "apriori_locations",
+                    "file",
+                    "generated"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "description": "A response body indicating that authentication failed.",
+                  "properties": {
+                    "type": {
+                      "example": "https://httpstatuses.com/401",
+                      "type": "string",
+                      "description": "A URI reference that identifies the problem type.",
+                      "format": "uri"
+                    },
+                    "title": {
+                      "example": "Unauthorized",
+                      "type": "string",
+                      "description": "A short, human-readable summary of the problem type. It SHOULD NOT change from occurrence to occurrence of the problem, except for purposes of localization."
+                    },
+                    "status": {
+                      "example": 401,
+                      "type": "number",
+                      "description": "The HTTP status code generated by the origin server for this occurence of the problem.",
+                      "minimum": 100,
+                      "maximum": 599
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "A human-readable explanation specific to this occurrence of the problem."
+                    },
+                    "instance": {
+                      "type": "string",
+                      "description": "A URI reference that identifies the specific occurrence of the problem",
+                      "format": "uri"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "detail",
+                    "status",
+                    "title",
+                    "type"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authentication was successful but the user is not authorized to perform this action due to insufficient privileges.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "description": "A response body indicating that the user is not authorized to perform this action despite being authenticated, probably due to insufficient privileges.",
+                  "properties": {
+                    "type": {
+                      "example": "https://httpstatuses.com/403",
+                      "type": "string",
+                      "description": "A URI reference that identifies the problem type.",
+                      "format": "uri"
+                    },
+                    "title": {
+                      "example": "Forbidden",
+                      "type": "string",
+                      "description": "A short, human-readable summary of the problem type. It SHOULD NOT change from occurrence to occurrence of the problem, except for purposes of localization."
+                    },
+                    "status": {
+                      "example": 403,
+                      "type": "number",
+                      "description": "The HTTP status code generated by the origin server for this occurence of the problem.",
+                      "minimum": 100,
+                      "maximum": 599
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "A human-readable explanation specific to this occurrence of the problem."
+                    },
+                    "instance": {
+                      "type": "string",
+                      "description": "A URI reference that identifies the specific occurrence of the problem",
+                      "format": "uri"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "detail",
+                    "status",
+                    "title",
+                    "type"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "description": "A response body indicating that the resource was not found.",
+                  "properties": {
+                    "type": {
+                      "example": "https://httpstatuses.com/404",
+                      "type": "string",
+                      "description": "A URI reference that identifies the problem type.",
+                      "format": "uri"
+                    },
+                    "title": {
+                      "example": "Not Found",
+                      "type": "string",
+                      "description": "A short, human-readable summary of the problem type. It SHOULD NOT change from occurrence to occurrence of the problem, except for purposes of localization."
+                    },
+                    "status": {
+                      "example": 404,
+                      "type": "number",
+                      "description": "The HTTP status code generated by the origin server for this occurence of the problem.",
+                      "minimum": 100,
+                      "maximum": 599
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "A human-readable explanation specific to this occurrence of the problem."
+                    },
+                    "instance": {
+                      "type": "string",
+                      "description": "A URI reference that identifies the specific occurrence of the problem",
+                      "format": "uri"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "detail",
+                    "status",
+                    "title",
+                    "type"
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request body contains invalid data.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "description": "A response body indicating that the request body contains invalid data.",
+                  "properties": {
+                    "type": {
+                      "example": "https://httpstatuses.com/422",
+                      "type": "string",
+                      "description": "A URI reference that identifies the problem type.",
+                      "format": "uri"
+                    },
+                    "title": {
+                      "example": "Unprocessable Entity",
+                      "type": "string",
+                      "description": "A short, human-readable summary of the problem type. It SHOULD NOT change from occurrence to occurrence of the problem, except for purposes of localization."
+                    },
+                    "status": {
+                      "example": 422,
+                      "type": "number",
+                      "description": "The HTTP status code generated by the origin server for this occurence of the problem.",
+                      "minimum": 100,
+                      "maximum": 599
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "description": "An error indicating that part of an HTTP request is invalid.",
+                        "properties": {
+                          "location": {
+                            "type": "string",
+                            "description": "Which part of the request contains the invalid data.",
+                            "enum": [
+                              "body",
+                              "header",
+                              "path",
+                              "query"
+                            ],
+                            "example": "query"
+                          },
+                          "message": {
+                            "type": "string",
+                            "description": "The human-readable error message."
+                          },
+                          "path": {
+                            "type": "string",
+                            "description": "The path to the invalid data (location-dependent).",
+                            "example": "/foo",
+                            "format": "json-pointer"
+                          },
+                          "validation": {
+                            "description": "The type(s) of validation that failed.",
+                            "example": "type",
+                            "oneOf": [
+                              {
+                                "type": "string",
+                                "example": "someValidation"
+                              },
+                              {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "example": "someValidation"
+                                },
+                                "minItems": 1
+                              }
+                            ]
+                          }
+                        },
+                        "additionalProperties": false,
+                        "required": [
+                          "location",
+                          "message",
+                          "path",
+                          "validation"
+                        ]
+                      }
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "A human-readable explanation specific to this occurrence of the problem."
+                    },
+                    "instance": {
+                      "type": "string",
+                      "description": "A URI reference that identifies the specific occurrence of the problem",
+                      "format": "uri"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "detail",
+                    "errors",
+                    "status",
+                    "title",
+                    "type"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/images/poi_stats": {
       "get": {
         "summary": "Get count per decade about geolocalised images at latitude/longitude.",
@@ -28773,6 +29124,246 @@
           "minimum": 0
         },
         "additionalProperties": false
+      },
+      "ImageImportRequest": {
+        "description": "Image metadata, sent as JSON in the `data` field of the multipart request.",
+        "type": "object",
+        "properties": {
+          "original_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 50
+          },
+          "link_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Identifier linking the metadata to the image file."
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "caption": {
+            "type": "string",
+            "nullable": true
+          },
+          "license": {
+            "type": "string",
+            "minLength": 1
+          },
+          "collection_id": {
+            "type": "integer"
+          },
+          "view_type": {
+            "type": "string",
+            "enum": [
+              "terrestrial",
+              "lowOblique",
+              "highOblique",
+              "nadir"
+            ]
+          },
+          "observation_enabled": {
+            "type": "boolean",
+            "default": true
+          },
+          "correction_enabled": {
+            "type": "boolean",
+            "default": true
+          },
+          "date_orig": {
+            "type": "string",
+            "nullable": true
+          },
+          "date_shot": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "date_shot_min": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "date_shot_max": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "download_link": {
+            "type": "string",
+            "nullable": true
+          },
+          "link": {
+            "type": "string",
+            "nullable": true
+          },
+          "shop_link": {
+            "type": "string",
+            "nullable": true
+          },
+          "photographer_id": {
+            "type": "integer",
+            "description": "Photographer of the image; anonymous (3) if null or missing.",
+            "nullable": true
+          },
+          "iiif_data": {
+            "description": "IIIF image. Without it, the image file is required.",
+            "type": "object",
+            "properties": {
+              "image_service3_url": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "image_service3_url"
+            ],
+            "nullable": true
+          },
+          "width": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "example": 1500
+          },
+          "height": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "example": 1000
+          },
+          "apriori_altitude": {
+            "type": "number",
+            "nullable": true
+          },
+          "apriori_location": {
+            "type": "object",
+            "properties": {
+              "points": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 10,
+                "description": "One point, or several possible locations (e.g. from geocoding).",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "longitude": {
+                      "type": "number",
+                      "minimum": -180,
+                      "maximum": 180
+                    },
+                    "latitude": {
+                      "type": "number",
+                      "minimum": -90,
+                      "maximum": 90
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "longitude",
+                    "latitude"
+                  ]
+                }
+              },
+              "azimuth": {
+                "type": "number",
+                "description": "Only used with a single point.",
+                "nullable": true
+              },
+              "exact": {
+                "type": "boolean",
+                "default": false,
+                "description": "Only used with a single point."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "points"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "original_id",
+          "link_id",
+          "title",
+          "license",
+          "collection_id",
+          "view_type",
+          "width",
+          "height",
+          "apriori_location"
+        ]
+      },
+      "ImageImportResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "original_id": {
+            "type": "string"
+          },
+          "link_id": {
+            "type": "string"
+          },
+          "collection_id": {
+            "type": "integer"
+          },
+          "owner_id": {
+            "type": "integer"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "initial",
+              "waiting_alignment",
+              "waiting_validation",
+              "validated",
+              "impossible"
+            ]
+          },
+          "is_published": {
+            "type": "boolean"
+          },
+          "photographer_id": {
+            "type": "integer"
+          },
+          "apriori_locations": {
+            "type": "integer",
+            "description": "Number of a priori locations created."
+          },
+          "file": {
+            "type": "string",
+            "description": "Path of the stored 1500 px image, relative to the data directory (null for a IIIF image).",
+            "nullable": true
+          },
+          "generated": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Paths of the sizes generated from it (thumbnail, 500, 1024, Deep Zoom descriptor and tiles folder), relative to the data directory. Empty for a IIIF image."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "original_id",
+          "link_id",
+          "collection_id",
+          "owner_id",
+          "state",
+          "is_published",
+          "photographer_id",
+          "apriori_locations",
+          "file",
+          "generated"
+        ]
       },
       "ImageLock": {
         "type": "object",

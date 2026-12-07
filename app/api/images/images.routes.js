@@ -4,6 +4,7 @@ const { authenticate, authorize } = require("../../utils/authorization");
 const { validateDocumentedRequestParametersFor, validateRequestBodyWithJsonSchema } = require('../../utils/validation');
 const controller = require("./images.controller");
 const listController = require("./images.list.controller");
+const importController = require("./images.import.controller");
 
 module.exports = () => {
   const router = new express.Router();
@@ -120,6 +121,16 @@ module.exports = () => {
     validateRequestBodyWithJsonSchema('ImagePostRequest'),
     controller.findCollection,
     controller.submitImage
+  );
+
+  // Import an image from the backoffice: metadata and image file (multipart).
+  router.post("/images/import",
+    authenticate(),
+    authorize("owner_admin", "super_admin"),
+    importController.parseImportRequest,
+    validateRequestBodyWithJsonSchema('ImageImportRequest'),
+    controller.findCollection,
+    importController.importImage
   );
 
   router.post("/images/remove_unused_output",
