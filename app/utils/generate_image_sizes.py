@@ -9,7 +9,10 @@ like the former import script (smapshotutils/python_scripts/smapshot.py):
     tiles/{id}_files/{level}/{column}_{row}.jpg
 
 Usage: python3 generate_image_sizes.py <images_dir> <image_id>
-The source is <images_dir>/1500/<image_id>.jpg.
+The source is <images_dir>/1500/<image_id>.jpg. It is first re-encoded in place:
+only the pixels are kept, without any metadata (EXIF with GPS position, camera
+serial number, XMP, comments, embedded thumbnail...) nor extra data appended to
+the file. Its EXIF orientation is applied to the pixels by OpenCV when reading it.
 
 Prints the generated paths (relative to images_dir) as JSON on success.
 Exit codes: 0 success, 2 unreadable source image, 1 other error.
@@ -23,6 +26,7 @@ import sys
 import cv2
 
 JPEG_QUALITY = 90
+SOURCE_QUALITY = 95
 TILE_SIZE = 126
 TILE_OVERLAP = 2
 TILE_QUALITY = 80
@@ -94,6 +98,15 @@ def main(images_dir, image_id):
     if image is None:
         sys.stderr.write('Unreadable image: %s\n' % source)
         return 2
+
+    # Re-encoded file, written next to the source then renamed (atomic replacement)
+    reencoded = os.path.join(os.path.dirname(source), '.%s.tmp.jpg' % image_id)
+    try:
+        write_jpeg(reencoded, image, SOURCE_QUALITY)
+        os.replace(reencoded, source)
+    finally:
+        if os.path.exists(reencoded):
+            os.remove(reencoded)
 
     generated = {
         'thumbnails': fit_longest_side(image, 200),

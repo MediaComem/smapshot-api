@@ -59,6 +59,8 @@ class UnreadableImageError extends Error {
  */
 const imageFiles = imageId => [
   `1500/${imageId}.jpg`,
+  // Temporary file of the re-encoding of the 1500 px version, left if the script is killed
+  `1500/.${imageId}.tmp.jpg`,
   `thumbnails/${imageId}.jpg`,
   `500/${imageId}.jpg`,
   `1024/${imageId}.jpg`,
@@ -67,8 +69,9 @@ const imageFiles = imageId => [
 ];
 
 /**
- * Generates the thumbnail, 500 px, 1024 px and Deep Zoom tiles of an image from
- * its 1500 px version (`<imagesDir>/1500/<imageId>.jpg`), with the Python
+ * Re-encodes the 1500 px version of an image (`<imagesDir>/1500/<imageId>.jpg`)
+ * to remove its metadata (EXIF, GPS position, XMP, comments...), then generates
+ * from it the thumbnail, 500 px, 1024 px and Deep Zoom tiles, with the Python
  * script generate_image_sizes.py (OpenCV). At most config.imageSizesConcurrency
  * generations run at the same time; the others wait.
  *

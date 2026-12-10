@@ -8943,7 +8943,7 @@
                   "image": {
                     "type": "string",
                     "format": "binary",
-                    "description": "JPEG file of at most 20 MB and 3000 px on its longest side. Required unless `iiif_data` is given (then it is ignored)."
+                    "description": "JPEG file of at most 20 MB and 3000 px on its longest side. It is re-encoded, without its metadata (EXIF, GPS position, XMP, comments). Required unless `iiif_data` is given (then it is ignored)."
                   }
                 },
                 "required": [

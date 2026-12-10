@@ -50,6 +50,38 @@ function withDimensions(width, height) {
   throw new Error('No SOF0 segment in the fixture');
 }
 
+/** JPEG segment (marker FF xx, length, data) */
+const segment = (marker, data) => {
+  const header = Buffer.from([ 0xff, marker, 0, 0 ]);
+  header.writeUInt16BE(data.length + 2, 2);
+  return Buffer.concat([ header, data ]);
+};
+
+/** The JPEG fixture with segments added just after its SOI marker (FF D8) */
+const withSegments = (...segments) => Buffer.concat([ JPEG.subarray(0, 2), ...segments, JPEG.subarray(2) ]);
+
+/** EXIF segment (APP1) with a single tag: orientation (big-endian TIFF) */
+function exifOrientation(orientation) {
+  const tiff = Buffer.from([
+    0x4d, 0x4d, 0x00, 0x2a, 0x00, 0x00, 0x00, 0x08, // header, first IFD at offset 8
+    0x00, 0x01, // one entry
+    0x01, 0x12, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, 0x00, orientation, 0x00, 0x00, // orientation, SHORT
+    0x00, 0x00, 0x00, 0x00 // no next IFD
+  ]);
+  return segment(0xe1, Buffer.concat([ Buffer.from('Exif\0\0', 'binary'), tiff ]));
+}
+
+/** Markers of the segments of a JPEG file before its image data (SOS) */
+function jpegMarkers(buffer) {
+  const markers = [];
+  let offset = 2;
+  while (offset + 4 <= buffer.length && buffer[offset + 1] !== 0xda) {
+    markers.push(buffer[offset + 1]);
+    offset += 2 + buffer.readUInt16BE(offset + 2);
+  }
+  return markers;
+}
+
 const validationError = (path, key, validation, params = {}) => ({
   location: 'body',
   path,
@@ -228,7 +260,39 @@ describe('POST /images/import', () => {
       const [ location ] = await aprioriLocations(res.body.id);
       expect(location).to.include({ longitude: 6.63, latitude: 46.52, altitude: 1000, azimuth: null, exact: false });
 
-      expect(await fs.readFile(path.join(imagesDir(), '1500', `${res.body.id}.jpg`))).to.deep.equal(JPEG);
+      expect(await fileSize(path.join(imagesDir(), '1500', `${res.body.id}.jpg`))).to.deep.equal({ width: 300, height: 200 });
+    });
+
+    it('re-encodes the stored file without its metadata nor data appended to it', async () => {
+      const secret = 'GPS 46.5197 N 6.6323 E, serial 0123456789';
+      const content = Buffer.concat([
+        withSegments(
+          segment(0xe1, Buffer.from(`Exif\0\0${secret}`, 'binary')),
+          segment(0xe1, Buffer.from(`http://ns.adobe.com/xap/1.0/\0<x:xmpmeta>${secret}</x:xmpmeta>`, 'binary')),
+          segment(0xfe, Buffer.from(secret))
+        ),
+        Buffer.from(secret)
+      ]);
+
+      const res = await testHttpRequest(app, importRequest({}, jpegFile(content)));
+      expect(res).to.have.status(201);
+
+      const stored = await fs.readFile(path.join(imagesDir(), '1500', `${res.body.id}.jpg`));
+      expect(stored.includes(secret)).to.equal(false);
+      expect(jpegMarkers(stored)).to.not.include.members([ 0xe1, 0xfe ]);
+      expect(jpegSize(stored)).to.deep.equal({ width: 300, height: 200 });
+      expect(stored.subarray(-2)).to.deep.equal(Buffer.from([ 0xff, 0xd9 ]));
+      expect(await fs.readdir(path.join(imagesDir(), '1500'))).to.deep.equal([ `${res.body.id}.jpg` ]);
+    });
+
+    it('applies the EXIF orientation to the stored file', async () => {
+      // 6: the image must be rotated by 90° clockwise to be displayed
+      const res = await testHttpRequest(app, importRequest({}, jpegFile(withSegments(exifOrientation(6)))));
+      expect(res).to.have.status(201);
+
+      const dir = imagesDir();
+      expect(await fileSize(path.join(dir, '1500', `${res.body.id}.jpg`))).to.deep.equal({ width: 200, height: 300 });
+      expect(await fileSize(path.join(dir, '500', `${res.body.id}.jpg`))).to.deep.equal({ width: 333, height: 500 });
     });
 
     it('generates the other sizes and the tiles, named after the image id', async () => {
