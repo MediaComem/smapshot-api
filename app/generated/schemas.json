@@ -3051,19 +3051,25 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://\\S+$",
+        "description": "Web address (http or https)."
       },
       "link": {
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://\\S+$",
+        "description": "Web address (http or https)."
       },
       "shop_link": {
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://\\S+$",
+        "description": "Web address (http or https)."
       },
       "photographer_id": {
         "type": [
@@ -3078,7 +3084,9 @@
             "type": "object",
             "properties": {
               "image_service3_url": {
-                "type": "string"
+                "type": "string",
+                "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://\\S+$",
+                "description": "Web address (http or https)."
               }
             },
             "additionalProperties": false,

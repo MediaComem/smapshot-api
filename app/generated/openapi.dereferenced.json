@@ -29198,14 +29198,20 @@
           },
           "download_link": {
             "type": "string",
+            "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://\\S+$",
+            "description": "Web address (http or https).",
             "nullable": true
           },
           "link": {
             "type": "string",
+            "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://\\S+$",
+            "description": "Web address (http or https).",
             "nullable": true
           },
           "shop_link": {
             "type": "string",
+            "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://\\S+$",
+            "description": "Web address (http or https).",
             "nullable": true
           },
           "photographer_id": {
@@ -29218,7 +29224,9 @@
             "type": "object",
             "properties": {
               "image_service3_url": {
-                "type": "string"
+                "type": "string",
+                "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://\\S+$",
+                "description": "Web address (http or https)."
               }
             },
             "additionalProperties": false,

@@ -356,6 +356,13 @@ describe('POST /images/import', () => {
       ]);
     });
 
+    it('accepts http and https links', async () => {
+      const res = await testHttpRequest(app, importRequest({
+        link: 'HTTPS://example.org/image/1', download_link: 'http://example.org/1.jpg', shop_link: null
+      }));
+      expect(res).to.have.status(201);
+    });
+
     it('uses the anonymous photographer (id 3) when none is given', async () => {
       const res = await testHttpRequest(app, importRequest({ photographer_id: null }));
 
@@ -476,6 +483,22 @@ describe('POST /images/import', () => {
           [ '/original_id', 'maxLength' ],
           [ '/link_id', 'maxLength' ],
           [ '/name', 'maxLength' ]
+        ]);
+      });
+
+      it('links which are not web addresses (http or https)', async () => {
+        const res = await testHttpRequest(app, importRequest({
+          link: 'javascript:alert(document.cookie)',
+          download_link: 'data:text/html,<script>alert(1)</script>',
+          shop_link: 'https://shop.example.org/a b',
+          iiif_data: { image_service3_url: 'file:///etc/passwd' }
+        }));
+        expect(res).to.have.status(422).and.to.matchResponseDocumentation();
+        expect(res.body.errors.map(error => [ error.path, error.validation ])).to.deep.include.members([
+          [ '/link', 'pattern' ],
+          [ '/download_link', 'pattern' ],
+          [ '/shop_link', 'pattern' ],
+          [ '/iiif_data/image_service3_url', 'pattern' ]
         ]);
       });
 
