@@ -19,6 +19,7 @@ const { createOwner } = require('../../../spec/fixtures/owners');
 const { createCollection } = require('../../../spec/fixtures/collections');
 const { createPhotographer } = require('../../../spec/fixtures/photographers');
 const { createImage } = require('../../../spec/fixtures/images');
+const { jpegSize } = require('../../utils/jpeg');
 
 // This should be in every integration test file.
 setUpGlobalHooks();
@@ -31,20 +32,22 @@ const CORRUPTED_JPEG = Buffer.from([ 0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0
 
 const jpegFile = (content = JPEG) => ({ content, filename: 'img-1.jpg', contentType: 'image/jpeg' });
 
-/** Width and height of a JPEG file, read in its SOF segment */
-async function jpegSize(file) {
-  const buffer = await fs.readFile(file);
-  let offset = 2;
-  while (offset < buffer.length) {
-    const marker = buffer[offset + 1];
-    const length = buffer.readUInt16BE(offset + 2);
-    // SOF0 to SOF15, except DHT (C4), JPG (C8) and DAC (CC)
-    if (marker >= 0xc0 && marker <= 0xcf && ![ 0xc4, 0xc8, 0xcc ].includes(marker)) {
-      return { width: buffer.readUInt16BE(offset + 7), height: buffer.readUInt16BE(offset + 5) };
+/** Width and height of a generated JPEG file */
+const fileSize = async file => jpegSize(await fs.readFile(file));
+
+/** The JPEG fixture with other dimensions in its frame header (the image data is unchanged) */
+function withDimensions(width, height) {
+  const buffer = Buffer.from(JPEG);
+  const { width: originalWidth } = jpegSize(JPEG);
+  for (let offset = 2; offset < buffer.length; offset++) {
+    if (buffer[offset] === 0xff && buffer[offset + 1] === 0xc0) {
+      expect(buffer.readUInt16BE(offset + 7)).to.equal(originalWidth);
+      buffer.writeUInt16BE(height, offset + 5);
+      buffer.writeUInt16BE(width, offset + 7);
+      return buffer;
     }
-    offset += 2 + length;
   }
-  throw new Error(`No size found in ${file}`);
+  throw new Error('No SOF0 segment in the fixture');
 }
 
 const validationError = (path, key, validation, params = {}) => ({
@@ -244,9 +247,9 @@ describe('POST /images/import', () => {
 
       // Same sizes as the former import script: proportions kept, except 1024 (square)
       const dir = imagesDir();
-      expect(await jpegSize(path.join(dir, 'thumbnails', `${id}.jpg`))).to.deep.equal({ width: 200, height: 133 });
-      expect(await jpegSize(path.join(dir, '500', `${id}.jpg`))).to.deep.equal({ width: 500, height: 333 });
-      expect(await jpegSize(path.join(dir, '1024', `${id}.jpg`))).to.deep.equal({ width: 1024, height: 1024 });
+      expect(await fileSize(path.join(dir, 'thumbnails', `${id}.jpg`))).to.deep.equal({ width: 200, height: 133 });
+      expect(await fileSize(path.join(dir, '500', `${id}.jpg`))).to.deep.equal({ width: 500, height: 333 });
+      expect(await fileSize(path.join(dir, '1024', `${id}.jpg`))).to.deep.equal({ width: 1024, height: 1024 });
 
       expect(await fs.readFile(path.join(dir, 'tiles', `${id}.dzi`), 'utf8')).to.equal(
         '<?xml version="1.0" ?><Image xmlns="http://schemas.microsoft.com/deepzoom/2008" TileSize="126" Overlap="2" Format="jpg">' +
@@ -256,10 +259,10 @@ describe('POST /images/import', () => {
       const tiles = path.join(dir, 'tiles', `${id}_files`);
       expect((await fs.readdir(tiles)).map(Number).sort((a, b) => a - b)).to.deep.equal([ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 ]);
       expect((await fs.readdir(path.join(tiles, '9'))).sort()).to.deep.equal([ '0_0.jpg', '0_1.jpg', '1_0.jpg', '1_1.jpg', '2_0.jpg', '2_1.jpg' ]);
-      expect(await jpegSize(path.join(tiles, '0', '0_0.jpg'))).to.deep.equal({ width: 1, height: 1 });
-      expect(await jpegSize(path.join(tiles, '9', '0_0.jpg'))).to.deep.equal({ width: 128, height: 128 });
-      expect(await jpegSize(path.join(tiles, '9', '1_1.jpg'))).to.deep.equal({ width: 130, height: 76 });
-      expect(await jpegSize(path.join(tiles, '9', '2_1.jpg'))).to.deep.equal({ width: 50, height: 76 });
+      expect(await fileSize(path.join(tiles, '0', '0_0.jpg'))).to.deep.equal({ width: 1, height: 1 });
+      expect(await fileSize(path.join(tiles, '9', '0_0.jpg'))).to.deep.equal({ width: 128, height: 128 });
+      expect(await fileSize(path.join(tiles, '9', '1_1.jpg'))).to.deep.equal({ width: 130, height: 76 });
+      expect(await fileSize(path.join(tiles, '9', '2_1.jpg'))).to.deep.equal({ width: 50, height: 76 });
     });
 
     it('marks an exact location as waiting for alignment', async () => {
@@ -352,6 +355,15 @@ describe('POST /images/import', () => {
         await fs.remove(path.join(dataDir, 'collections'));
       });
 
+      it('an image larger than 3000 px on its longest side, without decoding it', async () => {
+        const res = await testHttpRequest(app, importRequest({}, jpegFile(withDimensions(200, 3001))));
+        expect(res)
+          .to.have.requestBodyValidationErrors([
+            validationError('/image', 'images.import.dimensionsTooLarge', 'imageTooLarge', { width: 200, height: 3001, max: 3000 })
+          ])
+          .and.to.matchResponseDocumentation();
+      });
+
       it('a file larger than 20 MB', async () => {
         const big = Buffer.concat([ JPEG, Buffer.alloc(20 * 1024 * 1024) ]);
         const res = await testHttpRequest(app, importRequest({}, jpegFile(big)));
@@ -389,6 +401,18 @@ describe('POST /images/import', () => {
         expect(res)
           .to.have.requestBodyValidationErrors([ missingPropertyError({ property: 'title' }) ])
           .and.to.matchResponseDocumentation();
+      });
+
+      it('identifiers and name longer than their database columns', async () => {
+        const res = await testHttpRequest(app, importRequest({
+          original_id: 'o'.repeat(51), link_id: 'l'.repeat(51), name: 'n'.repeat(41)
+        }));
+        expect(res).to.have.status(422).and.to.matchResponseDocumentation();
+        expect(res.body.errors.map(error => [ error.path, error.validation ])).to.have.deep.members([
+          [ '/original_id', 'maxLength' ],
+          [ '/link_id', 'maxLength' ],
+          [ '/name', 'maxLength' ]
+        ]);
       });
 
       it('an original_id which already exists in the collection', async () => {

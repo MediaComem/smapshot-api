@@ -2964,13 +2964,15 @@
       "link_id": {
         "type": "string",
         "minLength": 1,
+        "maxLength": 50,
         "description": "Identifier linking the metadata to the image file."
       },
       "name": {
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "maxLength": 40
       },
       "title": {
         "type": "string",

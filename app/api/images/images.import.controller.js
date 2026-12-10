@@ -7,9 +7,16 @@ const models = require('../../models');
 const utils = require('../../utils/express');
 const { requestBodyValidationError } = require('../../utils/errors');
 const { UnreadableImageError, generateImageSizes, removeImageFiles } = require('../../utils/image-sizes');
+const { jpegSize } = require('../../utils/jpeg');
 
 /** Maximum size of the uploaded image file (bytes). */
 const MAX_FILE_SIZE = 20 * 1024 * 1024;
+
+/**
+ * Maximum size of the longest side of the uploaded image (px). Checked before decoding it:
+ * a small file can describe a huge image, whose decoding would need gigabytes of memory.
+ */
+const MAX_IMAGE_DIMENSION = 3000;
 
 /** Photographer used when none is given (« Anonyme »). */
 const ANONYMOUS_PHOTOGRAPHER_ID = 3;
@@ -75,6 +82,16 @@ exports.importImage = utils.route(async (req, res) => {
   }
   if (!iiifData && !isJpeg(req.file.buffer)) {
     throw validationError(req, '/image', req.__('images.import.notJpeg'), 'notJpeg');
+  }
+  if (!iiifData) {
+    const size = jpegSize(req.file.buffer);
+    if (!size) {
+      throw validationError(req, '/image', req.__('images.import.unreadable'), 'imageUnreadable');
+    }
+    if (Math.max(size.width, size.height) > MAX_IMAGE_DIMENSION) {
+      const message = req.__('images.import.dimensionsTooLarge', { ...size, max: MAX_IMAGE_DIMENSION });
+      throw validationError(req, '/image', message, 'imageTooLarge');
+    }
   }
 
   const existingImage = await models.images.findOne({

@@ -57,6 +57,7 @@
             "fileRequired": "Il file dell’immagine è obbligatorio (campo «image»).",
             "notJpeg": "Il file dell’immagine deve essere un JPEG.",
             "fileTooLarge": "Il file dell’immagine è troppo grande (al massimo {{max}} MB).",
+            "dimensionsTooLarge": "L’immagine è troppo grande ({{width}} x {{height}} px): al massimo {{max}} px sul lato più lungo.",
             "unreadable": "Il file dell’immagine è illeggibile (JPEG danneggiato)."
         }
     },

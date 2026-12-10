@@ -58,6 +58,7 @@
       "fileRequired": "画像ファイルは必須です（「image」フィールド）",
       "notJpeg": "画像ファイルは JPEG である必要があります",
       "fileTooLarge": "画像ファイルが大きすぎます（最大 {{max}} MB）",
+      "dimensionsTooLarge": "画像が大きすぎます（{{width}} x {{height}} px）：長辺は最大 {{max}} px",
       "unreadable": "画像ファイルを読み取れません（破損した JPEG）"
     }
   },

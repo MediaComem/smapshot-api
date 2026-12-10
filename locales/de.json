@@ -57,6 +57,7 @@
             "fileRequired": "Die Bilddatei ist erforderlich (Feld „image“).",
             "notJpeg": "Die Bilddatei muss ein JPEG sein.",
             "fileTooLarge": "Die Bilddatei ist zu groß (höchstens {{max}} MB).",
+            "dimensionsTooLarge": "Das Bild ist zu groß ({{width}} x {{height}} px): höchstens {{max}} px auf der längsten Seite.",
             "unreadable": "Die Bilddatei kann nicht gelesen werden (beschädigtes JPEG)."
         }
     },
