@@ -341,7 +341,7 @@ describe('POST /images/import', () => {
           .and.to.matchResponseDocumentation();
       });
 
-      it('a JPEG which cannot be decoded, and removes the files already written', async () => {
+      it('a JPEG whose size cannot be read', async () => {
         const res = await testHttpRequest(app, importRequest({}, jpegFile(CORRUPTED_JPEG)));
         expect(res)
           .to.have.requestBodyValidationErrors([ validationError('/image', 'images.import.unreadable', 'imageUnreadable') ])

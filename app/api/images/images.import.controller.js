@@ -69,6 +69,19 @@ exports.parseImportRequest = (req, res, next) => {
   });
 };
 
+/**
+ * Removes an image which could not be completed, and its data (a priori locations;
+ * the link to its photographer is removed by the database, ON DELETE CASCADE).
+ *
+ * @param {number} imageId
+ */
+function removeImage(imageId) {
+  return models.sequelize.transaction(async transaction => {
+    await models.apriori_locations.destroy({ where: { image_id: imageId }, transaction });
+    await models.images.destroy({ where: { id: imageId }, transaction });
+  });
+}
+
 // POST /images/import
 // ===================
 
@@ -116,77 +129,78 @@ exports.importImage = utils.route(async (req, res) => {
     ? DEFAULT_ALTITUDE
     : body.apriori_altitude;
 
-  const imagesDir = collectionImagesDir(body.collection_id);
-  let storedImageId = null;
+  // 1. Data, in a short transaction: the image is created unpublished. The sizes are
+  //    generated afterwards, so that a database connection is not held during the generation.
+  const image = await models.sequelize.transaction(async transaction => {
+    const newImage = await models.images.create({
+      original_id: body.original_id,
+      link_id: body.link_id,
+      name: body.name,
+      state,
+      original_state: state,
+      owner_id: req.collection.owner_id,
+      collection_id: body.collection_id,
+      // Published once the files are ready (step 3)
+      is_published: false,
+      date_inserted: models.sequelize.literal('current_timestamp'),
+      iiif_data: iiifData ? { image_service3_url: iiifData.image_service3_url } : null,
+      framing_mode: 'single_image',
+      tilt_shift: false,
+      title: body.title,
+      orig_title: body.title,
+      caption: body.caption,
+      orig_caption: body.caption,
+      license: body.license,
+      download_link: body.download_link,
+      link: body.link,
+      shop_link: body.shop_link,
+      observation_enabled: body.observation_enabled === undefined ? true : body.observation_enabled,
+      correction_enabled: body.correction_enabled === undefined ? true : body.correction_enabled,
+      view_type: body.view_type,
+      height: body.height,
+      width: body.width,
+      date_orig: body.date_orig,
+      exact_date: Boolean(body.date_shot),
+      date_shot: body.date_shot,
+      date_shot_min: body.date_shot_min,
+      date_shot_max: body.date_shot_max,
+      apriori_altitude: body.apriori_altitude
+    }, { transaction });
+
+    await newImage.addPhotographer(photographer, { transaction });
+
+    await models.apriori_locations.bulkCreate(points.map(point => ({
+      image_id: newImage.id,
+      original_id: newImage.original_id,
+      geom: models.sequelize.fn(
+        'ST_SetSRID',
+        models.sequelize.fn('ST_MakePoint', point.longitude, point.latitude, altitude),
+        '4326'
+      ),
+      azimuth: single ? body.apriori_location.azimuth : null,
+      exact
+    })), { transaction });
+
+    return newImage;
+  });
+
+  // 2. Files, outside of any transaction: the uploaded file, named after the id of the
+  //    image in the database (not after the uploaded file), and the sizes generated from it
+  //    (a few generations at a time, see generateImageSizes).
+  const imagesDir = collectionImagesDir(image.collection_id);
   let generatedFiles = [];
-  let image;
   try {
-    image = await models.sequelize.transaction(async transaction => {
-      const newImage = await models.images.create({
-        original_id: body.original_id,
-        link_id: body.link_id,
-        name: body.name,
-        state,
-        original_state: state,
-        owner_id: req.collection.owner_id,
-        collection_id: body.collection_id,
-        // Published once everything is ready, at the end of the transaction
-        is_published: false,
-        date_inserted: models.sequelize.literal('current_timestamp'),
-        iiif_data: iiifData ? { image_service3_url: iiifData.image_service3_url } : null,
-        framing_mode: 'single_image',
-        tilt_shift: false,
-        title: body.title,
-        orig_title: body.title,
-        caption: body.caption,
-        orig_caption: body.caption,
-        license: body.license,
-        download_link: body.download_link,
-        link: body.link,
-        shop_link: body.shop_link,
-        observation_enabled: body.observation_enabled === undefined ? true : body.observation_enabled,
-        correction_enabled: body.correction_enabled === undefined ? true : body.correction_enabled,
-        view_type: body.view_type,
-        height: body.height,
-        width: body.width,
-        date_orig: body.date_orig,
-        exact_date: Boolean(body.date_shot),
-        date_shot: body.date_shot,
-        date_shot_min: body.date_shot_min,
-        date_shot_max: body.date_shot_max,
-        apriori_altitude: body.apriori_altitude
-      }, { transaction });
+    if (!iiifData) {
+      await fs.outputFile(path.join(imagesDir, '1500', `${image.id}.jpg`), req.file.buffer);
+      generatedFiles = await generateImageSizes(imagesDir, image.id);
+    }
 
-      await newImage.addPhotographer(photographer, { transaction });
-
-      await models.apriori_locations.bulkCreate(points.map(point => ({
-        image_id: newImage.id,
-        original_id: newImage.original_id,
-        geom: models.sequelize.fn(
-          'ST_SetSRID',
-          models.sequelize.fn('ST_MakePoint', point.longitude, point.latitude, altitude),
-          '4326'
-        ),
-        azimuth: single ? body.apriori_location.azimuth : null,
-        exact
-      })), { transaction });
-
-      // Files written last: if this fails, nothing is kept in the database.
-      // The file is named after the id of the image in the database, not after the uploaded file.
-      if (!iiifData) {
-        storedImageId = newImage.id;
-        await fs.outputFile(path.join(imagesDir, '1500', `${newImage.id}.jpg`), req.file.buffer);
-        generatedFiles = await generateImageSizes(imagesDir, newImage.id);
-      }
-
-      // Everything is ready (data, files and sizes): the image is published
-      await newImage.update({ is_published: true }, { transaction });
-
-      return newImage;
-    });
+    // 3. Everything is ready: the image is published
+    await image.update({ is_published: true });
   } catch (err) {
-    // Some files may have been written before the failure
-    if (storedImageId) await removeImageFiles(imagesDir, storedImageId).catch(() => {});
+    // Nothing is kept: neither the files already written, nor the image and its data
+    await removeImageFiles(imagesDir, image.id).catch(() => {});
+    await removeImage(image.id).catch(removeErr => utils.getLogger(req).error(removeErr));
     if (err instanceof UnreadableImageError) {
       throw validationError(req, '/image', req.__('images.import.unreadable'), 'imageUnreadable');
     }
@@ -205,7 +219,7 @@ exports.importImage = utils.route(async (req, res) => {
     is_published: image.is_published,
     photographer_id: photographer.id,
     apriori_locations: points.length,
-    file: storedImageId ? relative(`1500/${storedImageId}.jpg`) : null,
+    file: iiifData ? null : relative(`1500/${image.id}.jpg`),
     generated: generatedFiles.map(relative)
   });
 });

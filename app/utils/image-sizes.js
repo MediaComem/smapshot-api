@@ -9,6 +9,39 @@ const SCRIPT = path.join(config.root, 'app', 'utils', 'generate_image_sizes.py')
 /** Maximum duration of the generation of one image (ms). */
 const TIMEOUT = 60 * 1000;
 
+/**
+ * Limits the number of tasks running at the same time: the others wait, in order.
+ *
+ * @param {number} max
+ * @returns {function(function(): Promise): Promise} runs a task when a slot is free
+ */
+function createLimiter(max) {
+  let active = 0;
+  const waiting = [];
+
+  const runNext = async () => {
+    if (active >= max || !waiting.length) return;
+    const { task, resolve, reject } = waiting.shift();
+    active++;
+    try {
+      resolve(await task());
+    } catch (err) {
+      reject(err);
+    } finally {
+      active--;
+      runNext();
+    }
+  };
+
+  return task => new Promise((resolve, reject) => {
+    waiting.push({ task, resolve, reject });
+    runNext();
+  });
+}
+
+/** Generations of image sizes: CPU and memory intensive, a few at a time (config.imageSizesConcurrency) */
+const limitGeneration = createLimiter(config.imageSizesConcurrency);
+
 /** Error raised when the source image cannot be read (corrupted file). */
 class UnreadableImageError extends Error {
   constructor(message) {
@@ -36,7 +69,8 @@ const imageFiles = imageId => [
 /**
  * Generates the thumbnail, 500 px, 1024 px and Deep Zoom tiles of an image from
  * its 1500 px version (`<imagesDir>/1500/<imageId>.jpg`), with the Python
- * script generate_image_sizes.py (OpenCV).
+ * script generate_image_sizes.py (OpenCV). At most config.imageSizesConcurrency
+ * generations run at the same time; the others wait.
  *
  * @param {string} imagesDir images directory of the collection
  * @param {number} imageId
@@ -44,6 +78,10 @@ const imageFiles = imageId => [
  * @throws {UnreadableImageError} if the source image cannot be read
  */
 function generateImageSizes(imagesDir, imageId) {
+  return limitGeneration(() => runGeneration(imagesDir, imageId));
+}
+
+function runGeneration(imagesDir, imageId) {
   return new Promise((resolve, reject) => {
     const child = spawn('python3', [ SCRIPT, imagesDir, String(imageId) ], { timeout: TIMEOUT });
     let stdout = '';
@@ -75,4 +113,4 @@ function removeImageFiles(imagesDir, imageId) {
   return Promise.all(imageFiles(imageId).map(file => fs.remove(path.join(imagesDir, file))));
 }
 
-module.exports = { UnreadableImageError, generateImageSizes, imageFiles, removeImageFiles };
+module.exports = { UnreadableImageError, createLimiter, generateImageSizes, imageFiles, removeImageFiles };

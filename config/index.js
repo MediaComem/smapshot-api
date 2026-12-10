@@ -48,6 +48,12 @@ exports.database = {
  */
 exports.dataDir = parseEnv('DATA_DIR', { default: '/data' });
 
+/**
+ * Maximum number of imported images whose sizes and tiles are generated at the same time
+ * (POST /images/import); the other imports wait for their turn.
+ */
+exports.imageSizesConcurrency = parseEnvInteger('IMAGE_SIZES_CONCURRENCY', { default: 1, min: 1 });
+
 exports.env = env;
 
 exports.facebookAuth = {
