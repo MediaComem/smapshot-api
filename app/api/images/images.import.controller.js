@@ -199,8 +199,9 @@ exports.importImage = utils.route(async (req, res) => {
     await image.update({ is_published: true });
   } catch (err) {
     // Nothing is kept: neither the files already written, nor the image and its data
-    await removeImageFiles(imagesDir, image.id).catch(() => {});
-    await removeImage(image.id).catch(removeErr => utils.getLogger(req).error(removeErr));
+    const logError = removeErr => utils.getLogger(req).error(removeErr);
+    await removeImageFiles(imagesDir, image.id).catch(logError);
+    await removeImage(image.id).catch(logError);
     if (err instanceof UnreadableImageError) {
       throw validationError(req, '/image', req.__('images.import.unreadable'), 'imageUnreadable');
     }

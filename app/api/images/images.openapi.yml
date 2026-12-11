@@ -52,16 +52,16 @@
     summary: Import an image with its file.
     operationId: importImage
     description: |-
-      Creates an image, its a priori locations and its photographer, and stores
-      the image file, in one request. If the files cannot be stored or
+      Creates an image and its a priori locations, links it to its photographer,
+      and stores the image file, in one request. If the files cannot be stored or
       generated, nothing is created. Once everything is ready, the image is
       published (`is_published` is true).
 
       The files are named after the id of the image, in
       `collections/{collection_id}/images/` in the data directory:
 
-      * `1500/{id}.jpg`: the uploaded file, as is (the backoffice reduces it to
-        1500 px on its longest side);
+      * `1500/{id}.jpg`: the uploaded file, re-encoded without its metadata
+        (the backoffice reduces it to 1500 px on its longest side);
       * `thumbnails/{id}.jpg` and `500/{id}.jpg`: 200 and 500 px on the longest side;
       * `1024/{id}.jpg`: 1024 x 1024 (texture of the 3D model);
       * `tiles/{id}.dzi` and `tiles/{id}_files/`: Deep Zoom tiles (126 px, overlap of 2 px).

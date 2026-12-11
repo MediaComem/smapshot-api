@@ -27,8 +27,16 @@ setUpGlobalHooks();
 /** Synthetic 300 x 200 JPEG (gradient) */
 const JPEG = fs.readFileSync(path.join(__dirname, '../../../spec/fixtures/files/import-300x200.jpg'));
 
-/** Starts like a JPEG (FF D8 FF) but cannot be decoded */
+/** Starts like a JPEG (FF D8 FF) but has no frame header: its size cannot be read */
 const CORRUPTED_JPEG = Buffer.from([ 0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00 ]);
+
+/** The JPEG fixture cut after its frame header (SOF0): its size can be read, but not its image data */
+function withoutImageData() {
+  const sof = JPEG.indexOf(Buffer.from([ 0xff, 0xc0 ]), 2);
+  if (sof < 0) throw new Error('No SOF0 segment in the fixture');
+  const end = sof + 2 + JPEG.readUInt16BE(sof + 2);
+  return Buffer.concat([ JPEG.subarray(0, end), Buffer.from([ 0xff, 0xd9 ]) ]);
+}
 
 const jpegFile = (content = JPEG) => ({ content, filename: 'img-1.jpg', contentType: 'image/jpeg' });
 
@@ -414,6 +422,13 @@ describe('POST /images/import', () => {
 
       it('a JPEG whose size cannot be read', async () => {
         const res = await testHttpRequest(app, importRequest({}, jpegFile(CORRUPTED_JPEG)));
+        expect(res)
+          .to.have.requestBodyValidationErrors([ validationError('/image', 'images.import.unreadable', 'imageUnreadable') ])
+          .and.to.matchResponseDocumentation();
+      });
+
+      it('a JPEG which cannot be decoded, without keeping its files', async () => {
+        const res = await testHttpRequest(app, importRequest({}, jpegFile(withoutImageData())));
         expect(res)
           .to.have.requestBodyValidationErrors([ validationError('/image', 'images.import.unreadable', 'imageUnreadable') ])
           .and.to.matchResponseDocumentation();
