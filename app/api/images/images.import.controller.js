@@ -7,7 +7,7 @@ const models = require('../../models');
 const utils = require('../../utils/express');
 const { requestBodyValidationError } = require('../../utils/errors');
 const { UnreadableImageError, generateImageSizes, removeImageFiles } = require('../../utils/image-sizes');
-const { jpegSize } = require('../../utils/jpeg');
+const { isJpeg, jpegSize } = require('../../utils/jpeg');
 const { ANONYMOUS_PHOTOGRAPHER_ID, DEFAULT_APRIORI_ALTITUDE, aprioriPoint } = require('./images.utils');
 
 /** Maximum size of the uploaded image file (bytes). */
@@ -29,9 +29,6 @@ const validationError = (req, path, message, validation) =>
 
 /** The value, or the fallback if it is null or missing. */
 const valueOr = (value, fallback) => (value === null || value === undefined ? fallback : value);
-
-/** JPEG files start with FF D8 FF. */
-const isJpeg = buffer => buffer.length > 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
 
 /** Path of the images of a collection (1500, thumbnails, 500, 1024, tiles), relative to the data directory. */
 const collectionImagesPath = collectionId => path.posix.join('collections', String(collectionId), 'images');

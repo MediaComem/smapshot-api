@@ -2,9 +2,17 @@ const path = require('path');
 const fs = require('fs-extra');
 
 const { expect } = require('../../spec/utils/chai');
-const { jpegSize } = require('./jpeg');
+const { isJpeg, jpegSize } = require('./jpeg');
 
 const JPEG = fs.readFileSync(path.join(__dirname, '../../spec/fixtures/files/import-300x200.jpg'));
+
+describe('isJpeg', () => {
+  it('recognizes a JPEG by its first bytes', () => {
+    expect(isJpeg(Buffer.from([ 0xff, 0xd8, 0xff, 0xe0 ]))).to.equal(true);
+    expect(isJpeg(Buffer.from('\x89PNG\r\n\x1a\n', 'binary'))).to.equal(false);
+    expect(isJpeg(Buffer.from([ 0xff, 0xd8, 0xff ]))).to.equal(false);
+  });
+});
 
 describe('jpegSize', () => {
   it('reads the width and height in the frame header', () => {

@@ -1,5 +1,5 @@
 const { expect } = require('../../spec/utils/chai');
-const { createLimiter } = require('./image-sizes');
+const { createLimiter } = require('./limiter');
 
 /** A task which ends when `finish` is called, and records when it runs */
 function controlledTask(log, name) {

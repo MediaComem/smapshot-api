@@ -1,3 +1,6 @@
+/** JPEG files start with FF D8 FF (start of image, then the marker of a first segment). */
+const isJpeg = buffer => buffer.length > 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+
 /**
  * Width and height of a JPEG, read in its frame header (SOF segment) without
  * decoding the image: a small file can describe a huge image (e.g. 20000 x 20000 px
@@ -7,7 +10,7 @@
  * @returns {{ width: number, height: number }|null} null if no valid frame header is found
  */
 function jpegSize(buffer) {
-  if (buffer.length < 4 || buffer[0] !== 0xff || buffer[1] !== 0xd8) return null;
+  if (!isJpeg(buffer)) return null;
 
   let offset = 2;
   while (offset + 4 <= buffer.length) {
@@ -41,4 +44,4 @@ function jpegSize(buffer) {
   return null;
 }
 
-module.exports = { jpegSize };
+module.exports = { isJpeg, jpegSize };

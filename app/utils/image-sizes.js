@@ -3,6 +3,7 @@ const { spawn } = require('child_process');
 const fs = require('fs-extra');
 
 const config = require('../../config');
+const { createLimiter } = require('./limiter');
 
 const SCRIPT = path.join(config.root, 'app', 'utils', 'generate_image_sizes.py');
 
@@ -11,36 +12,6 @@ const TIMEOUT = 60 * 1000;
 
 /** Exit code of the script when the source image cannot be read (same in generate_image_sizes.py) */
 const EXIT_UNREADABLE_IMAGE = 2;
-
-/**
- * Limits the number of tasks running at the same time: the others wait, in order.
- *
- * @param {number} max
- * @returns {function(function(): Promise): Promise} runs a task when a slot is free
- */
-function createLimiter(max) {
-  let active = 0;
-  const waiting = [];
-
-  const runNext = async () => {
-    if (active >= max || !waiting.length) return;
-    const { task, resolve, reject } = waiting.shift();
-    active++;
-    try {
-      resolve(await task());
-    } catch (err) {
-      reject(err);
-    } finally {
-      active--;
-      runNext();
-    }
-  };
-
-  return task => new Promise((resolve, reject) => {
-    waiting.push({ task, resolve, reject });
-    runNext();
-  });
-}
 
 /** Generations of image sizes: CPU and memory intensive, a few at a time (config.imageSizesConcurrency) */
 const limitGeneration = createLimiter(config.imageSizesConcurrency);
@@ -114,4 +85,4 @@ function removeImageFiles(imagesDir, imageId) {
   return Promise.all(imageFiles(imageId).map(file => fs.remove(path.join(imagesDir, file))));
 }
 
-module.exports = { UnreadableImageError, createLimiter, generateImageSizes, removeImageFiles };
+module.exports = { UnreadableImageError, generateImageSizes, removeImageFiles };
