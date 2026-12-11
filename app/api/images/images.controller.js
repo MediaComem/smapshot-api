@@ -10,7 +10,7 @@ const { userHasRole } = require("../../utils/authorization");
 const utils = require("../../utils/express");
 const { getFieldI18n } = require("../../utils/params");
 const { notFoundError, requestBodyValidationError, poseEstimationError } = require('../../utils/errors');
-const { getOwnerScope } = require('./images.utils');
+const { ANONYMOUS_PHOTOGRAPHER_ID, DEFAULT_APRIORI_ALTITUDE, aprioriPoint, getOwnerScope } = require('./images.utils');
 const mediaUtils = require('../../utils/media');
 const pose = require("../pose-estimation/pose-estimation.controller");
 const { cleanProp } = require("../../utils/params");
@@ -673,7 +673,7 @@ exports.submitImage = utils.route(async (req, res) => {
   //check if given photographers already exist and find them
   let req_photographer_ids = req.body.photographer_ids;
   if (!req_photographer_ids || req_photographer_ids.length === 0) {
-    req_photographer_ids = [3]; /* anonyme */
+    req_photographer_ids = [ANONYMOUS_PHOTOGRAPHER_ID];
   }
   //throw error if no photographer with given id is found
   const res_photographers = await findPhotographers(req, req_photographer_ids)
@@ -724,13 +724,8 @@ exports.submitImage = utils.route(async (req, res) => {
   const req_apriori_location= req.body.apriori_location;
   const longitude = req_apriori_location.longitude;
   const latitude = req_apriori_location.latitude;
-  const altitude = req_apriori_location.altitude ? req_apriori_location.altitude : 1000;
-  
-  const apriori_location_json = models.sequelize.fn(
-    "ST_SetSRID",
-    models.sequelize.fn("ST_MakePoint", longitude, latitude, altitude ),
-    "4326"
-  );
+  const altitude = req_apriori_location.altitude ? req_apriori_location.altitude : DEFAULT_APRIORI_ALTITUDE;
+  const apriori_location_json = aprioriPoint(longitude, latitude, altitude);
 
   const newAprioriLocation = await models.apriori_locations.create({
     image_id: newImage.id,
@@ -839,13 +834,8 @@ exports.updateAttributes = utils.route(async (req, res) => {
     const req_apriori_location= req.body.apriori_location;
     const longitude = req_apriori_location.longitude;
     const latitude = req_apriori_location.latitude;
-    const altitude = req_apriori_location.altitude ? req_apriori_location.altitude : 1000;
-
-    const apriori_location_json = models.sequelize.fn(
-      "ST_SetSRID",
-      models.sequelize.fn("ST_MakePoint", longitude, latitude, altitude ),
-      "4326"
-    );
+    const altitude = req_apriori_location.altitude ? req_apriori_location.altitude : DEFAULT_APRIORI_ALTITUDE;
+    const apriori_location_json = aprioriPoint(longitude, latitude, altitude);
 
     //delete previous a priori locations
     await models.apriori_locations.destroy({

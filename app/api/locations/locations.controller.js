@@ -2,7 +2,7 @@ const models = require("../../models");
 const utils = require("../../utils/express");
 const { notFoundError, authorizationError, requestBodyValidationError } = require("../../utils/errors");
 const { cleanProp, inUniqueOrList } = require("../../utils/params");
-const { getOwnerScope: getImageOwnerScope } = require("../images/images.utils");
+const { DEFAULT_APRIORI_ALTITUDE, aprioriPoint, getOwnerScope: getImageOwnerScope } = require("../images/images.utils");
 const { getOwnerScope: getCollectionOwnerScope } = require("../collections/collections.utils");
 
 const aprioriLocationAttributes = [
@@ -128,11 +128,7 @@ exports.updateExactLocation = utils.route(async (req, res) => {
     }]);
   }
 
-  const geom = models.sequelize.fn(
-    "ST_SetSRID",
-    models.sequelize.fn("ST_MakePoint", longitude, latitude, 1000),
-    "4326"
-  );
+  const geom = aprioriPoint(longitude, latitude, DEFAULT_APRIORI_ALTITUDE);
 
   // Replace any previous apriori locations of the image with the new, exact
   // one. This is done in a transaction so that either both changes are

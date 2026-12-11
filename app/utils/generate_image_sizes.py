@@ -14,19 +14,30 @@ only the pixels are kept, without any metadata (EXIF with GPS position, camera
 serial number, XMP, comments, embedded thumbnail...) nor extra data appended to
 the file. Its EXIF orientation is applied to the pixels by OpenCV when reading it.
 
-Prints the generated paths (relative to images_dir) as JSON on success.
-Exit codes: 0 success, 2 unreadable source image, 1 other error.
+The list of these files is also kept by image-sizes.js (generatedFiles), which
+removes them when the import fails: keep both in sync.
+Exit codes: 0 success, 2 unreadable source image (EXIT_UNREADABLE_IMAGE, also in
+image-sizes.js), 1 other error.
 """
 
-import json
 import math
 import os
 import sys
 
 import cv2
 
+EXIT_UNREADABLE_IMAGE = 2
+
 JPEG_QUALITY = 90
 SOURCE_QUALITY = 95
+
+# Reduced versions, by folder: size of their longest side (px)
+LONGEST_SIDES = {
+    'thumbnails': 200,
+    '500': 500
+}
+# Texture of the 3D model, in the folder of the same name: TEXTURE_SIZE x TEXTURE_SIZE (stretched)
+TEXTURE_SIZE = 1024
 TILE_SIZE = 126
 TILE_OVERLAP = 2
 TILE_QUALITY = 80
@@ -56,7 +67,7 @@ def write_jpeg(path, image, quality=JPEG_QUALITY):
 
 
 def tile_bounds(column, row, level_width, level_height):
-    """Bounds (x1, y1, x2, y2) of a tile, overlap included (same as deepzoom2.py)."""
+    """Bounds (x1, y1, x2, y2) of a tile, overlap included (same as deepzoom2.py of the former import)."""
     x = column * TILE_SIZE - (0 if column == 0 else TILE_OVERLAP)
     y = row * TILE_SIZE - (0 if row == 0 else TILE_OVERLAP)
     w = min(TILE_SIZE + (1 if column == 0 else 2) * TILE_OVERLAP, level_width - x)
@@ -97,33 +108,16 @@ def main(images_dir, image_id):
     image = cv2.imread(source, cv2.IMREAD_COLOR)
     if image is None:
         sys.stderr.write('Unreadable image: %s\n' % source)
-        return 2
+        return EXIT_UNREADABLE_IMAGE
 
-    # Re-encoded file, written next to the source then renamed (atomic replacement)
-    reencoded = os.path.join(os.path.dirname(source), '.%s.tmp.jpg' % image_id)
-    try:
-        write_jpeg(reencoded, image, SOURCE_QUALITY)
-        os.replace(reencoded, source)
-    finally:
-        if os.path.exists(reencoded):
-            os.remove(reencoded)
+    # Re-encoded in place: the image is already decoded, and on failure the import removes all its files
+    write_jpeg(source, image, SOURCE_QUALITY)
 
-    generated = {
-        'thumbnails': fit_longest_side(image, 200),
-        '500': fit_longest_side(image, 500),
-        '1024': resize(image, 1024, 1024)
-    }
-    for folder, resized in generated.items():
-        write_jpeg(os.path.join(images_dir, folder, '%s.jpg' % image_id), resized)
+    for folder, size in LONGEST_SIDES.items():
+        write_jpeg(os.path.join(images_dir, folder, '%s.jpg' % image_id), fit_longest_side(image, size))
+    texture = resize(image, TEXTURE_SIZE, TEXTURE_SIZE)
+    write_jpeg(os.path.join(images_dir, str(TEXTURE_SIZE), '%s.jpg' % image_id), texture)
     write_tiles(images_dir, image_id, image)
-
-    print(json.dumps([
-        'thumbnails/%s.jpg' % image_id,
-        '500/%s.jpg' % image_id,
-        '1024/%s.jpg' % image_id,
-        'tiles/%s.dzi' % image_id,
-        'tiles/%s_files' % image_id
-    ]))
     return 0
 
 

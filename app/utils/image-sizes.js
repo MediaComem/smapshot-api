@@ -9,6 +9,9 @@ const SCRIPT = path.join(config.root, 'app', 'utils', 'generate_image_sizes.py')
 /** Maximum duration of the generation of one image (ms). */
 const TIMEOUT = 60 * 1000;
 
+/** Exit code of the script when the source image cannot be read (same in generate_image_sizes.py) */
+const EXIT_UNREADABLE_IMAGE = 2;
+
 /**
  * Limits the number of tasks running at the same time: the others wait, in order.
  *
@@ -51,22 +54,22 @@ class UnreadableImageError extends Error {
 }
 
 /**
- * Paths of all the files of an image, relative to the images directory of its
- * collection: the 1500 px version and the sizes generated from it.
+ * Paths of the files generated from the 1500 px version of an image by
+ * generate_image_sizes.py, relative to the images directory of its collection.
  *
  * @param {number} imageId
  * @returns {string[]}
  */
-const imageFiles = imageId => [
-  `1500/${imageId}.jpg`,
-  // Temporary file of the re-encoding of the 1500 px version, left if the script is killed
-  `1500/.${imageId}.tmp.jpg`,
+const generatedFiles = imageId => [
   `thumbnails/${imageId}.jpg`,
   `500/${imageId}.jpg`,
   `1024/${imageId}.jpg`,
   `tiles/${imageId}.dzi`,
   `tiles/${imageId}_files`
 ];
+
+/** Paths of all the files of an image: the 1500 px version and the files generated from it. */
+const imageFiles = imageId => [ `1500/${imageId}.jpg`, ...generatedFiles(imageId) ];
 
 /**
  * Re-encodes the 1500 px version of an image (`<imagesDir>/1500/<imageId>.jpg`)
@@ -86,22 +89,17 @@ function generateImageSizes(imagesDir, imageId) {
 
 function runGeneration(imagesDir, imageId) {
   return new Promise((resolve, reject) => {
-    const child = spawn('python3', [ SCRIPT, imagesDir, String(imageId) ], { timeout: TIMEOUT });
-    let stdout = '';
+    const child = spawn('python3', [ SCRIPT, imagesDir, String(imageId) ], {
+      timeout: TIMEOUT,
+      stdio: [ 'ignore', 'ignore', 'pipe' ]
+    });
     let stderr = '';
-    child.stdout.on('data', data => { stdout += data; });
     child.stderr.on('data', data => { stderr += data; });
     child.on('error', reject);
     child.on('close', (code, signal) => {
-      if (code === 0) {
-        try {
-          return resolve(JSON.parse(stdout));
-        } catch (err) {
-          return reject(new Error(`Unexpected output of generate_image_sizes.py: ${stdout}`));
-        }
-      }
+      if (code === 0) return resolve(generatedFiles(imageId));
       const detail = stderr.trim() || (signal ? `killed (${signal})` : `exit code ${code}`);
-      reject(code === 2 ? new UnreadableImageError(detail) : new Error(`Image sizes generation failed: ${detail}`));
+      reject(code === EXIT_UNREADABLE_IMAGE ? new UnreadableImageError(detail) : new Error(`Image sizes generation failed: ${detail}`));
     });
   });
 }
@@ -116,4 +114,4 @@ function removeImageFiles(imagesDir, imageId) {
   return Promise.all(imageFiles(imageId).map(file => fs.remove(path.join(imagesDir, file))));
 }
 
-module.exports = { UnreadableImageError, createLimiter, generateImageSizes, imageFiles, removeImageFiles };
+module.exports = { UnreadableImageError, createLimiter, generateImageSizes, removeImageFiles };

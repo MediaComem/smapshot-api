@@ -1,3 +1,21 @@
+const { sequelize } = require('../../models');
+
+/** Photographer of an image when none is given (« Anonyme »). */
+exports.ANONYMOUS_PHOTOGRAPHER_ID = 3;
+
+/** Altitude of an a priori location when none is given (m). */
+exports.DEFAULT_APRIORI_ALTITUDE = 1000;
+
+/**
+ * Geometry of an a priori location (PostGIS point with altitude, WGS 84).
+ *
+ * @param {number} longitude
+ * @param {number} latitude
+ * @param {number} altitude
+ */
+exports.aprioriPoint = (longitude, latitude, altitude) =>
+  sequelize.fn('ST_SetSRID', sequelize.fn('ST_MakePoint', longitude, latitude, altitude), '4326');
+
 /**
  * Returns the query scope that represents the images that are owned by the same
  * owner as the authenticated user's (or all images for super administrators).
